@@ -19,7 +19,14 @@ static int clearRestart(int sig) {
 	if (sigaction(sig, NULL, &sa) < 0) {
 		return errno;
 	}
+#ifdef SA_RESTART
 	sa.sa_flags &=~ SA_RESTART;
+#else
+	// QNX: SA_RESTART is not implemented (flag commented out in
+	// signal.h); interruptible calls are never restarted, which is
+	// exactly the state this helper tries to put the handler in.
+	// Nothing to clear.
+#endif
 	if (sigaction(sig, &sa, NULL) < 0) {
 		return errno;
 	}

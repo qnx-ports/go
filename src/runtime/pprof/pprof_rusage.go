@@ -23,6 +23,11 @@ func addMaxRSS(w io.Writer) {
 		rssToBytes = 1
 	case "illumos", "solaris":
 		rssToBytes = uintptr(syscall.Getpagesize())
+	case "qnx":
+		// QNX's getrusage never populates ru_maxrss (verified zero by probe
+		// even after touching megabytes), so omit MaxRSS rather than emit a
+		// bogus constant 0 that consumers would parse as a real measurement.
+		return
 	default:
 		panic("unsupported OS")
 	}

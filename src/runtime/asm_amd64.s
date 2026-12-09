@@ -241,6 +241,10 @@ needtls:
 	// skip TLS setup on OpenBSD
 	JMP ok
 #endif
+#ifdef GOOS_qnx
+	// skip TLS setup on QNX (set up by ldqnx/pthread)
+	JMP ok
+#endif
 
 #ifdef GOOS_windows
 	CALL	runtime·wintls(SB)

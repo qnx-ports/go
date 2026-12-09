@@ -39,10 +39,14 @@ func TestPhysPageSize(t *testing.T) {
 		runtime.Munmap(unsafe.Pointer(uintptr(b)), 2*ps)
 	}
 
-	// Mmap should fail at a half page into the buffer.
-	_, err = runtime.Mmap(unsafe.Pointer(uintptr(b)+ps/2), ps, 0, runtime.MAP_ANON|runtime.MAP_PRIVATE|runtime.MAP_FIXED, -1, 0)
-	if err == 0 {
-		t.Errorf("Mmap should have failed with half-page alignment %d, but succeeded: %v", ps/2, err)
+	if runtime.GOOS != "qnx" {
+		// Mmap should fail at a half page into the buffer.
+		// QNX's mmap accepts a non-page-aligned hint address and returns it
+		// unchanged, so this cannot detect the page size there.
+		_, err = runtime.Mmap(unsafe.Pointer(uintptr(b)+ps/2), ps, 0, runtime.MAP_ANON|runtime.MAP_PRIVATE|runtime.MAP_FIXED, -1, 0)
+		if err == 0 {
+			t.Errorf("Mmap should have failed with half-page alignment %d, but succeeded: %v", ps/2, err)
+		}
 	}
 
 	// Mmap should succeed at a full page into the buffer.
