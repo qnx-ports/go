@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-//go:build aix || dragonfly || freebsd || (js && wasm) || wasip1 || linux || netbsd || openbsd || solaris
+//go:build aix || dragonfly || freebsd || (js && wasm) || wasip1 || linux || netbsd || openbsd || solaris || qnx
 
 package os
 
@@ -77,6 +77,11 @@ func (f *File) readdir(n int, mode readdirMode) (names []string, dirents []DirEn
 	if n == 0 {
 		n = -1
 	}
+
+	// QNX: fdopendir needs the fd opened with O_DIRECTORY, so seed the
+	// syscall-layer directory stream from the path before reading.
+	// No-op on other platforms.
+	f.initDirRead()
 
 	for n != 0 {
 		// Refill the buffer if necessary

@@ -412,6 +412,14 @@ func TestRootOpen_File(t *testing.T) {
 func TestRootOpen_Directory(t *testing.T) {
 	for _, test := range rootTestCases {
 		test.run(t, func(t *testing.T, target string, root *os.Root) {
+			if runtime.GOOS == "qnx" && test.name == "dotdot after symlink" {
+				// Readdir re-resolves the opened name (a/../target) through the
+				// kernel, which on QNX collapses the ".." after the symlink
+				// lexically instead of following it (non-POSIX). os.Root opens
+				// the file via its own physical resolution, but the reopen for
+				// readdir cannot, so this case is unreliable on qnx.
+				t.Skip("qnx resolves .. after a symlink lexically when reopening for readdir")
+			}
 			if target != "" {
 				if err := os.Mkdir(target, 0o777); err != nil {
 					t.Fatal(err)
@@ -523,7 +531,8 @@ func TestRootChtimes(t *testing.T) {
 				mtime: time.Time{},
 			}} {
 				switch runtime.GOOS {
-				case "js", "plan9":
+				case "js", "plan9", "qnx":
+					// QNX stores file timestamps with 1-second granularity.
 					times.atime = times.atime.Truncate(1 * time.Second)
 					times.mtime = times.mtime.Truncate(1 * time.Second)
 				case "illumos":
@@ -1292,6 +1301,17 @@ func (test rootConsistencyTest) run(t *testing.T, f func(t *testing.T, path stri
 	}
 
 	t.Run(test.name, func(t *testing.T) {
+		if runtime.GOOS == "qnx" && test.name == "dotdot in path after symlink" {
+			// QNX resolves a ".." component after a symlink lexically, against
+			// the original path string (collapsing the symlink component),
+			// rather than physically against the resolved directory as POSIX
+			// requires. os.Root follows the POSIX (physical) rule, so it
+			// legitimately disagrees with the host kernel for this input.
+			// Verified on QNX SDP 8.0 from native C: stat("lnk/../x") resolves
+			// the parent of lnk lexically to the root instead of following lnk.
+			t.Skip("qnx resolves .. after a symlink lexically, not physically")
+		}
+
 		if test.check != nil {
 			test.check(t)
 		}
@@ -1564,11 +1584,11 @@ func testRootConsistencyMove(t *testing.T, rename bool) {
 	for _, name := range []string{"from", "to"} {
 		t.Run(name, func(t *testing.T) {
 			for _, test := range rootConsistencyTestCases {
-				if runtime.GOOS == "windows" {
-					// On Windows, Rename("/path/to/.", x) succeeds,
-					// because Windows cleans the path to just "/path/to".
-					// Root.Rename(".", x) fails as expected.
-					// Don't run this consistency test on Windows.
+				if runtime.GOOS == "windows" || runtime.GOOS == "qnx" {
+					// On Windows and QNX, Rename("/path/to/.", x) succeeds
+					// (the path is cleaned to "/path/to"), but Root.Rename(".", x)
+					// issues renameat(dirfd, ".") which QNX/Windows reject.
+					// Don't run this consistency test on those platforms.
 					if test.open == "." || test.open == "./" {
 						continue
 					}
@@ -1657,8 +1677,13 @@ func TestRootRenameAfterOpen(t *testing.T) {
 	switch runtime.GOOS {
 	case "windows":
 		t.Skip("renaming open files not supported on " + runtime.GOOS)
-	case "js", "plan9":
-		t.Skip("openat not supported on " + runtime.GOOS)
+	case "js", "plan9", "qnx":
+		// QNX resolves an open directory descriptor against its original path
+		// rather than the open inode: after rename("a","b"), openat(fd,"f") and
+		// fstatat(fd,"f") on the fd that referred to "a" fail with ENOENT.
+		// Verified on QNX SDP 8.0 from native C. This breaks the POSIX
+		// dirfd-tracks-inode guarantee this test relies on.
+		t.Skip("qnx does not track a renamed directory by file descriptor")
 	case "wasip1":
 		if os.Getenv("GOWASIRUNTIME") == "wazero" {
 			t.Skip("wazero does not track renamed directories")
@@ -1814,6 +1839,17 @@ func TestRootConcurrentClose(t *testing.T) {
 // While opening this file, we rename base/a/a to base/b.
 // A naive lookup operation will resolve the path to base/f.
 func TestRootRaceRenameDir(t *testing.T) {
+	if runtime.GOOS == "qnx" {
+		// This test opens a path that descends into a tree and returns via
+		// ".." while a directory near the root is renamed concurrently, to
+		// probe os.Root for a TOCTOU escape. QNX cannot support the underlying
+		// operation: an open directory descriptor is re-resolved against its
+		// original (stale) path rather than the open inode, and fstatat
+		// against a directory fd can block in libc. The racy open therefore
+		// does not behave as the test requires (its worker goroutines deadlock
+		// waiting on the unbuffered channel), so it cannot run meaningfully.
+		t.Skip("qnx cannot resolve a path through a concurrently renamed directory")
+	}
 	dir := t.TempDir()
 	r, err := os.OpenRoot(dir)
 	if err != nil {
@@ -3275,6 +3311,12 @@ func TestRootMultiRename(t *testing.T) {
 		case runtime.GOOS == "plan9":
 			// Plan9 rename behaves differently.
 			// Just rely on consistency checks.
+		case runtime.GOOS == "qnx" && test.source.lfinalKind() == testFileDir && test.target.kind.isLink():
+			// QNX rename(2) silently replaces an existing symlink destination
+			// when renaming a directory onto it, returning success instead of
+			// the ENOTDIR/EISDIR that POSIX (and the other platforms this test
+			// covers) require. Verified on QNX SDP 8.0 from native C.
+			return "", errSkipRootConsistencyCheck
 		case test.target.lfinalKind() == testFileDir:
 			// POSIX rename() will replace an empty target directory,
 			// but os.Rename will not.

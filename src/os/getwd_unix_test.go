@@ -27,6 +27,9 @@ func TestGetwdDeepWithPWDSet(t *testing.T) {
 // testGetwdDeep checks that os.Getwd is able to return paths
 // longer than syscall.PathMax (with or without PWD set).
 func testGetwdDeep(t *testing.T, setPWD bool) {
+	if runtime.GOOS == "qnx" {
+		t.Skip("qnx PATH_MAX is 1024; cannot build a path long enough to exercise the getwd fallback")
+	}
 	tempDir := t.TempDir()
 
 	dir := tempDir

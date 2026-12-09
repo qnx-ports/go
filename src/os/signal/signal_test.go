@@ -880,6 +880,12 @@ func TestNotifyContextStringer(t *testing.T) {
 	defer stop()
 
 	want := `signal.NotifyContext(context.Background.WithCancel, [hangup interrupt terminated])`
+	if runtime.GOOS == "qnx" {
+		// QNX's signal string table is extracted from the comments in
+		// the SDK's signal.h, where SIGTERM is not called "terminated";
+		// take the name from the table itself rather than duplicating it.
+		want = fmt.Sprintf(`signal.NotifyContext(context.Background.WithCancel, [hangup interrupt %v])`, syscall.SIGTERM)
+	}
 	if got := fmt.Sprint(c); got != want {
 		t.Errorf("c.String() = %q, want %q", got, want)
 	}

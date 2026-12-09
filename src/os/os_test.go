@@ -3175,6 +3175,10 @@ func TestUserHomeDir(t *testing.T) {
 func TestDirSeek(t *testing.T) {
 	t.Parallel()
 
+	if runtime.GOOS == "qnx" {
+		t.Skip("qnx6 filesystem does not support lseek on directories (ENOSYS)")
+	}
+
 	wd, err := Getwd()
 	if err != nil {
 		t.Fatal(err)
@@ -3217,6 +3221,10 @@ func TestReaddirSmallSeek(t *testing.T) {
 	// seek to the beginning, and read again. We should not see
 	// duplicate entries.
 	t.Parallel()
+
+	if runtime.GOOS == "qnx" {
+		t.Skip("qnx6 filesystem does not support lseek on directories (ENOSYS)")
+	}
 
 	wd, err := Getwd()
 	if err != nil {

@@ -64,7 +64,7 @@ func newRoot(fd int, name string) (*Root, error) {
 func openRootInRoot(r *Root, name string) (*Root, error) {
 	fd, err := doInRoot(r, name, 0, nil, func(parent int, name string, endsInSlash bool) (fd int, err error) {
 		ignoringEINTR(func() error {
-			fd, err = unix.Openat(parent, name, syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+			fd, err = unix.Openat(parent, name, syscall.O_NOFOLLOW|syscall.O_CLOEXEC|openRootAtFlags, 0)
 			if isNoFollowErr(err) {
 				err = checkSymlink(parent, name, err)
 			}
