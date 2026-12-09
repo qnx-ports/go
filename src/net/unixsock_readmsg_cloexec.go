@@ -2,7 +2,13 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-//go:build aix || darwin || freebsd || solaris
+// QNX: MSG_CMSG_CLOEXEC is accepted but silently ineffective on QNX
+// SDP 8.0 (measured on both architectures: TestUnixConnReadMsgUnixSCMRightsCloseOnExec
+// gets received fds back with fd flags 0x0), so qnx must
+// take the manual close-on-exec fallback here rather than rely on the
+// kernel flag (triage item D4).
+
+//go:build aix || darwin || freebsd || qnx || solaris
 
 package net
 
