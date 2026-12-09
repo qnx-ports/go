@@ -106,6 +106,7 @@ func archinit(ctxt *ld.Link) {
 		objabi.Hfreebsd,   /* freebsd */
 		objabi.Hnetbsd,    /* netbsd */
 		objabi.Hopenbsd,   /* openbsd */
+		objabi.Hqnx,       /* qnx */
 		objabi.Hdragonfly, /* dragonfly */
 		objabi.Hsolaris:   /* solaris */
 		ld.Elfinit(ctxt)

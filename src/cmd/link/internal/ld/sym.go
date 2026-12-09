@@ -82,12 +82,17 @@ func (ctxt *Link) computeTLSOffset() {
 		objabi.Hfreebsd,
 		objabi.Hnetbsd,
 		objabi.Hopenbsd,
+		objabi.Hqnx,
 		objabi.Hdragonfly,
 		objabi.Hsolaris:
 		/*
 		 * ELF uses TLS offset negative from FS.
 		 * Translate 0(FS) and 8(FS) into -16(FS) and -8(FS).
 		 * Known to low-level assembly in package runtime and runtime/cgo.
+		 * On QNX the dynamic linker places the executable's first 8-byte
+		 * TLS word at -8 from the thread pointer, same as the static link
+		 * editor resolves it (verified with C __thread layout probes on
+		 * both PIE and non-PIE binaries).
 		 */
 		ctxt.Tlsoffset = -1 * ctxt.Arch.PtrSize
 

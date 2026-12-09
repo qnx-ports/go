@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-//go:build dragonfly || freebsd || linux || netbsd || openbsd || solaris
+//go:build dragonfly || freebsd || linux || netbsd || openbsd || qnx || solaris
 
 package main
 
@@ -265,7 +265,16 @@ func TestMergeNoteSections(t *testing.T) {
 	expected := 1
 
 	switch runtime.GOOS {
-	case "linux", "dragonfly":
+	case "linux", "dragonfly", "qnx":
+		// QNX needs no OS note and has no independent-segment requirement:
+		// the internal linker puts both build-id notes in one PT_NOTE and
+		// the QNX loader is happy (verified on qnx/amd64 and qnx/arm64
+		// hardware; native QNX 8 executables also carry EI_OSABI=NONE).
+		// Externally linked images gain a second "QNX" note from the C
+		// driver's crt objects; whether ld.bfd splits that into its own
+		// PT_NOTE is an per-emulation phdr policy of the external linker
+		// (it does on aarch64, merges on x86_64, and native binaries
+		// show the same split), not a Go property.
 	case "openbsd", "netbsd", "freebsd":
 		// These OSes require independent segment
 		expected = 2

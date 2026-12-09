@@ -1853,6 +1853,9 @@ func asmbElf(ctxt *Link) {
 			case objabi.Hopenbsd:
 				interpreter = thearch.ELF.Openbsddynld
 
+			case objabi.Hqnx:
+				interpreter = "/usr/lib/ldqnx-64.so.2"
+
 			case objabi.Hdragonfly:
 				interpreter = thearch.ELF.Dragonflydynld
 

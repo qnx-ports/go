@@ -1981,11 +1981,35 @@ func (ctxt *Link) hostlink() {
 	// toolchain if it is supported.
 	if ctxt.BuildMode == BuildModeExe && !ctxt.linkShared && !(ctxt.IsDarwin() && ctxt.IsARM64()) {
 		// GCC uses -no-pie, clang uses -nopie.
-		for _, nopie := range []string{"-no-pie", "-nopie"} {
+		nopies := []string{"-no-pie", "-nopie"}
+		if ctxt.IsQnx() {
+			// The QNX C driver accepts -no-pie and -nopie and then
+			// silently drops them, on both x86_64 and aarch64, so
+			// executables stay PIE; QNX's loader ldqnx (ldd is only
+			// its front-end) refuses to run a PIE that carries
+			// DT_TEXTREL, which Go's externally linked PIE images
+			// measurably do on hardware. Pass --no-pie straight to
+			// the GNU ld instead.
+			nopies = []string{"-Wl,--no-pie"}
+		}
+		matched := false
+		for _, nopie := range nopies {
 			if linkerFlagSupported(ctxt.Arch, argv[0], altLinker, nopie) {
 				argv = append(argv, nopie)
+				matched = true
 				break
 			}
+		}
+		if ctxt.IsQnx() && !matched {
+			// Unlike other platforms, silently dropping the probe is not
+			// an option on QNX: the toolchain default is PIE and the QNX
+			// loader refuses to run Go's PIE executables because they
+			// carry DT_TEXTREL, so the link would succeed and ship a
+			// binary that cannot even be started. Fail the link loudly
+			// instead (this also covers external-link drivers, e.g. some
+			// -fuse-ld choices, that do not forward --no-pie to the
+			// real linker).
+			Exitf("qnx: external linker does not accept -Wl,--no-pie; it is required to keep Go executables non-PIE (the QNX loader refuses Go PIE images with DT_TEXTREL)")
 		}
 	}
 
