@@ -78,6 +78,21 @@ func main() {
 		}
 	case "windows":
 		exe = ".exe"
+	case "qnx":
+		// On QNX, "uname -m" reports the hardware platform name (e.g.
+		// "QEMU_virt"), not the CPU, so it cannot select an architecture.
+		// "uname -p" reports the processor type (e.g. "aarch64le",
+		// "X86_64"). Fall back to the compiled-in arch if that string is
+		// unrecognizable.
+		out := strings.ToLower(run("", CheckExit, "uname", "-p"))
+		switch {
+		case strings.Contains(out, "aarch64"), strings.Contains(out, "arm64"):
+			gohostarch = "arm64"
+		case strings.Contains(out, "x86_64"), strings.Contains(out, "amd64"):
+			gohostarch = "amd64"
+		default:
+			gohostarch = runtime.GOARCH
+		}
 	}
 
 	sysinit()

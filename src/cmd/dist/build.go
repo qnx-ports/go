@@ -104,6 +104,7 @@ var okgoos = []string{
 	"plan9",
 	"windows",
 	"aix",
+	"qnx",
 }
 
 // xinit handles initialization of the various global state, like goroot and goarch.
@@ -654,6 +655,12 @@ func mustLinkExternal(goos, goarch string, cgoEnabled bool) bool {
 			// set up by the dynamic linker, so internal cgo linking
 			// doesn't work. Test case is "go test runtime/cgo".
 			return true
+		case "qnx":
+			// Internal (no-cgo) linking works on QNX because the
+			// runtime links against libc directly, but linking a cgo
+			// program requires the QNX driver-specific external
+			// linking path.
+			return true
 		}
 	}
 
@@ -1090,6 +1097,7 @@ var unixOS = map[string]bool{
 	"linux":     true,
 	"netbsd":    true,
 	"openbsd":   true,
+	"qnx":       true,
 	"solaris":   true,
 }
 
@@ -1148,10 +1156,35 @@ func shouldbuild(file, pkg string) bool {
 	}
 
 	// Check file contents for //go:build lines.
+	// Leading block comments (such as QNX's /* */ license header, which
+	// other Go files write as // comments) are skipped so that a
+	// //go:build directive that follows them is still honored, matching
+	// what go/build does.
+	inBlock := false
+scan:
 	for p := range strings.SplitSeq(readfile(file), "\n") {
-		p = strings.TrimSpace(p)
-		if p == "" {
-			continue
+		for {
+			if inBlock {
+				i := strings.Index(p, "*/")
+				if i < 0 {
+					continue scan
+				}
+				inBlock = false
+				p = p[i+2:]
+			}
+			p = strings.TrimSpace(p)
+			if p == "" {
+				continue scan
+			}
+			if strings.HasPrefix(p, "/*") {
+				if i := strings.Index(p, "*/"); i >= 0 {
+					p = p[i+2:]
+					continue
+				}
+				inBlock = true
+				continue scan
+			}
+			break
 		}
 		code := p
 		i := strings.Index(code, "//")
@@ -1165,7 +1198,7 @@ func shouldbuild(file, pkg string) bool {
 			return false
 		}
 		if !strings.HasPrefix(p, "//") {
-			break
+			break scan
 		}
 		if strings.HasPrefix(p, "//go:build ") {
 			c, err := constraint.Parse(p)
@@ -1831,6 +1864,8 @@ var cgoEnabled = map[string]bool{
 	"windows/386":     true,
 	"windows/amd64":   true,
 	"windows/arm64":   true,
+	"qnx/amd64":       true,
+	"qnx/arm64":       true,
 }
 
 // List of platforms that are marked as broken ports.
