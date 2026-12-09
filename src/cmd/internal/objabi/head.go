@@ -49,6 +49,7 @@ const (
 	Hwasip1
 	Hwindows
 	Haix
+	Hqnx
 )
 
 func (h *HeadType) Set(s string) error {
@@ -77,6 +78,8 @@ func (h *HeadType) Set(s string) error {
 		*h = Hwasip1
 	case "windows":
 		*h = Hwindows
+	case "qnx":
+		*h = Hqnx
 	default:
 		return fmt.Errorf("invalid headtype: %q", s)
 	}
@@ -109,6 +112,8 @@ func (h HeadType) String() string {
 		return "wasip1"
 	case Hwindows:
 		return "windows"
+	case Hqnx:
+		return "qnx"
 	}
 	return fmt.Sprintf("HeadType(%d)", h)
 }

@@ -121,6 +121,12 @@ func MustLinkExternal(goos, goarch string, withCgo bool) bool {
 			// set up by the dynamic linker, so internal cgo linking
 			// doesn't work. Test case is "go test runtime/cgo".
 			return true
+		case "qnx":
+			// Internal (no-cgo) linking works on QNX because the
+			// runtime links against libc directly, but linking a cgo
+			// program requires the QNX driver-specific external
+			// linking path.
+			return true
 		}
 	}
 
@@ -173,6 +179,13 @@ func BuildModeSupported(compiler, buildmode, goos, goarch string) bool {
 			}
 		case "freebsd":
 			return goarch == "amd64"
+		case "qnx":
+			// c-archive works on qnx/amd64 (verified on real hardware).
+			// qnx/arm64 cgo itself works (cgo exe/PIE pass), but the
+			// c-archive startup/exit path still crashes on arm64 and is
+			// not yet supported. c-archive effectively requires cgo
+			// (//export requires import "C").
+			return goarch == "amd64"
 		}
 		return false
 
@@ -186,6 +199,9 @@ func BuildModeSupported(compiler, buildmode, goos, goarch string) bool {
 			"wasip1/wasm":
 			return true
 		}
+		// qnx/* is absent: Go's back ends only emit initial-exec TLS, which
+		// the QNX loader rejects (DF_STATIC_TLS) in dlopen'ed shared
+		// objects, and it has no general-dynamic TLS code generation.
 		return false
 
 	case "default":
@@ -198,7 +214,7 @@ func BuildModeSupported(compiler, buildmode, goos, goarch string) bool {
 		switch platform {
 		case "linux/386", "linux/amd64", "linux/arm", "linux/arm64", "linux/loong64", "linux/ppc64", "linux/ppc64le", "linux/riscv64", "linux/s390x",
 			"android/amd64", "android/arm", "android/arm64", "android/386",
-			"freebsd/amd64",
+			"freebsd/amd64", "qnx/amd64", "qnx/arm64",
 			"darwin/amd64", "darwin/arm64",
 			"ios/amd64", "ios/arm64",
 			"aix/ppc64",
@@ -223,6 +239,8 @@ func BuildModeSupported(compiler, buildmode, goos, goarch string) bool {
 			"freebsd/amd64":
 			return true
 		}
+		// qnx/* is absent: a plugin is a dlopen'ed shared object, so it is
+		// excluded for the same DF_STATIC_TLS reason as c-shared.
 		return false
 
 	default:
