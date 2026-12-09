@@ -27,6 +27,7 @@ my $_32bit = "";
 my $plan9 = 0;
 my $darwin = 0;
 my $openbsd = 0;
+my $qnx = 0;
 my $netbsd = 0;
 my $dragonfly = 0;
 my $arm = 0; # 64-bit value should use (even, odd)-pair
@@ -54,6 +55,10 @@ if($ARGV[0] eq "-darwin") {
 }
 if($ARGV[0] eq "-openbsd") {
 	$openbsd = 1;
+	shift;
+}
+if($ARGV[0] eq "-qnx") {
+	$qnx = 1;
 	shift;
 }
 if($ARGV[0] eq "-netbsd") {
@@ -266,7 +271,7 @@ while(<>) {
 		print STDERR "$ARGV:$.: too many arguments to system call\n";
 	}
 
-	if ($darwin || ($openbsd && $libc)) {
+	if ($darwin || (($openbsd || $qnx) && $libc)) {
 		# Use extended versions for calls that generate a 64-bit result.
 		my ($name, $type) = parseparam($out[0]);
 		if ($type eq "int64" || ($type eq "uintptr" && $_32bit eq "")) {
@@ -372,6 +377,12 @@ while(<>) {
 			my $libc = "libc.so";
 			if ($darwin) {
 				$libc = "/usr/lib/libSystem.B.dylib";
+			} elsif ($qnx) {
+				$libc = "libc.so.6";
+				# QNX puts the socket(2) family in a separate libsocket.so.4.
+				if ($basename =~ /^(?:accept|accept4|bind|connect|getpeername|getsockname|getsockopt|listen|recvfrom|recvmsg|sendmsg|sendto|setsockopt|shutdown|socket|socketpair)$/) {
+					$libc = "libsocket.so.4";
+				}
 			}
 			$text .= "//go:cgo_import_dynamic $funcname $basename \"$libc\"\n\n";
 		}

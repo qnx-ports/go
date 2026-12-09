@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-//go:build darwin || openbsd
+//go:build darwin || openbsd || qnx
 
 package syscall
 
@@ -99,7 +99,7 @@ func forkAndExecInChild(argv0 *byte, argv, envv []*byte, chroot, dir *byte, attr
 
 	// Enable tracing if requested.
 	if sys.Ptrace {
-		if runtime.GOOS == "ios" {
+		if runtime.GOOS == "ios" || runtime.GOOS == "qnx" {
 			err1 = ENOSYS
 			goto childerror
 		}

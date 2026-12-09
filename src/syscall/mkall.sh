@@ -385,6 +385,19 @@ windows_*)
 	echo 'run "go generate" instead' 1>&2
 	exit 1
 	;;
+qnx_*)
+	GOOSARCH_in="syscall_qnx.go syscall_bsd.go syscall_qnx_$GOARCH.go"
+	kercalls_h=${QNX_TARGET}/usr/include/sys/kercalls.h
+	if [ ! -f "$kercalls_h" ]; then
+		echo >&2 cannot find kercalls.h
+		exit 1
+	fi
+	mkerrors="$mkerrors -m64"
+	mksysnum="./mksysnum_qnx.pl $kercalls_h"
+	mksyscall="./mksyscall.pl -qnx -libc"
+	mktypes="CC=${CC:-cc} GOARCH=$GOARCH go tool cgo -godefs -- -fsigned-char"
+	mkasm="go run mkasm.go"
+	;;
 *)
 	echo 'unrecognized $GOOS_$GOARCH: ' "$GOOSARCH" 1>&2
 	exit 1
@@ -402,10 +415,14 @@ esac
 	if [ -n "$mksyscall" ]; then echo "$mksyscall -tags $GOOS,$GOARCH $syscall_goos $GOOSARCH_in |gofmt >zsyscall_$GOOSARCH.go"; fi
 	if [ -n "$mksysctl" ]; then echo "$mksysctl |gofmt >$zsysctl"; fi
 	if [ -n "$mksysnum" ]; then echo "$mksysnum |gofmt >zsysnum_$GOOSARCH.go"; fi
+	# GOOS= clears a cross-compiling GOOS (notably GOOS=qnx) for the tool
+	# invocations only: go run must build and exec mkpost/mkasm for the host.
+	# Without it, self-hosted generation from a port toolchain with GOOS=qnx
+	# exported builds qnx binaries it cannot exec (empirically, 2026-12-07).
 	if [ -n "$mktypes" ]; then
 		# ztypes_$GOOSARCH.go could be erased before "go run mkpost.go" is called.
 		# Therefore, "go run" tries to recompile syscall package but ztypes is empty and it fails.
-		echo "$mktypes types_$GOOS.go |go run mkpost.go >ztypes_$GOOSARCH.go.NEW && mv ztypes_$GOOSARCH.go.NEW ztypes_$GOOSARCH.go";
+		echo "$mktypes types_$GOOS.go | GOOS= go run mkpost.go >ztypes_$GOOSARCH.go.NEW && mv ztypes_$GOOSARCH.go.NEW ztypes_$GOOSARCH.go";
 	fi
-	if [ -n "$mkasm" ]; then echo "$mkasm $GOOS $GOARCH"; fi
+	if [ -n "$mkasm" ]; then echo "GOOS= GOARCH= $mkasm $GOOS $GOARCH"; fi
 ) | $run

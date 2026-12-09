@@ -26,6 +26,12 @@ func TestOpenFileLimit(t *testing.T) {
 		fileCount = 768
 	}
 
+	// QNX SDP defaults are soft=hard=1000, so the limit cannot be
+	// raised above that; stay comfortably below 1000.
+	if runtime.GOOS == "qnx" {
+		fileCount = 768
+	}
+
 	var files []*os.File
 	for i := 0; i < fileCount; i++ {
 		f, err := os.Open("rlimit.go")
