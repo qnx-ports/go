@@ -265,8 +265,8 @@ func TestUnixConnSpecificMethods(t *testing.T) {
 	c1.SetDeadline(time.Now().Add(someTimeout))
 	c1.SetReadDeadline(time.Now().Add(someTimeout))
 	c1.SetWriteDeadline(time.Now().Add(someTimeout))
-	c1.SetReadBuffer(2048)
-	c1.SetWriteBuffer(2048)
+	c1.SetReadBuffer(unixgramTestBufSize)
+	c1.SetWriteBuffer(unixgramTestBufSize)
 
 	a2, err := ResolveUnixAddr("unixgram", addr2)
 	if err != nil {
@@ -283,8 +283,8 @@ func TestUnixConnSpecificMethods(t *testing.T) {
 	c2.SetDeadline(time.Now().Add(someTimeout))
 	c2.SetReadDeadline(time.Now().Add(someTimeout))
 	c2.SetWriteDeadline(time.Now().Add(someTimeout))
-	c2.SetReadBuffer(2048)
-	c2.SetWriteBuffer(2048)
+	c2.SetReadBuffer(unixgramTestBufSize)
+	c2.SetWriteBuffer(unixgramTestBufSize)
 
 	a3, err := ResolveUnixAddr("unixgram", addr3)
 	if err != nil {
@@ -301,8 +301,8 @@ func TestUnixConnSpecificMethods(t *testing.T) {
 	c3.SetDeadline(time.Now().Add(someTimeout))
 	c3.SetReadDeadline(time.Now().Add(someTimeout))
 	c3.SetWriteDeadline(time.Now().Add(someTimeout))
-	c3.SetReadBuffer(2048)
-	c3.SetWriteBuffer(2048)
+	c3.SetReadBuffer(unixgramTestBufSize)
+	c3.SetWriteBuffer(unixgramTestBufSize)
 
 	wb := []byte("UNIXCONN TEST")
 	rb1 := make([]byte, 128)
