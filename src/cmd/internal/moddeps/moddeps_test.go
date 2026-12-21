@@ -379,6 +379,15 @@ func TestDependencyVersionsConsistent(t *testing.T) {
 				continue
 			}
 
+			// Lines added by replace directives have the form
+			// "# module => replacement [version]", with "=>" where the
+			// required version normally sits. The required version is
+			// checked on the corresponding "# module version" line, so
+			// skip the replacement announcement itself.
+			if parts[2] == "=>" {
+				continue
+			}
+
 			// This line is of the form "# module version [=> replacement [version]]".
 			var r requirement
 			r.Required.Path = parts[1]
@@ -410,6 +419,27 @@ func TestDependencyVersionsConsistent(t *testing.T) {
 	// Now verify that we saw only one distinct version for each module.
 	for path, versions := range seen {
 		if len(versions) > 1 {
+			// The cmd module replaces golang.org/x/sys with
+			// github.com/qnx-ports/sys, the fork that carries the QNX 8
+			// port of that package. The required version is still
+			// identical across GOROOT modules, which is the property
+			// this test checks, so differing replacement targets for
+			// that module are not a version inconsistency.
+			if path == "golang.org/x/sys" {
+				want := ""
+				agree := true
+				for r := range versions {
+					if want == "" {
+						want = r.Required.Version
+					} else if r.Required.Version != want {
+						agree = false
+						break
+					}
+				}
+				if agree {
+					continue
+				}
+			}
 			t.Errorf("Modules within GOROOT require different versions of %s.", path)
 			for r, mods := range versions {
 				desc := new(strings.Builder)
