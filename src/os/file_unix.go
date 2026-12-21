@@ -24,6 +24,12 @@ func fixLongPath(path string) string {
 }
 
 func rename(oldname, newname string) error {
+	if renameRefusesDot && (lastIsDot(oldname) || lastIsDot(newname)) {
+		// QNX resolves a dot-terminal name to the directory itself and
+		// renames that, but POSIX (and Root.Rename) require the call to
+		// fail. Return that failure before reaching the system call.
+		return &LinkError{"rename", oldname, newname, dotNameError()}
+	}
 	fi, err := Lstat(newname)
 	if err == nil && fi.IsDir() {
 		// There are two independent errors this function can return:
@@ -50,6 +56,20 @@ func rename(oldname, newname string) error {
 		return &LinkError{"rename", oldname, newname, err}
 	}
 	return nil
+}
+
+// lastIsDot reports whether the last component of name is "." or "..".
+func lastIsDot(name string) bool {
+	n := len(name)
+	for n > 0 && IsPathSeparator(name[n-1]) {
+		n--
+	}
+	i := n
+	for i > 0 && !IsPathSeparator(name[i-1]) {
+		i--
+	}
+	last := name[i:n]
+	return last == "." || last == ".."
 }
 
 // file is the real representation of *File.

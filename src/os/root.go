@@ -64,6 +64,13 @@ func OpenInRoot(dir, name string) (*File, error) {
 //     escape the root.
 //   - When GOOS=plan9 or GOOS=js, Root does not track directories across renames.
 //     On these platforms, a Root references a directory name, not a file descriptor.
+//   - On GOOS=qnx a directory descriptor follows the name it was opened by, so
+//     before each operation a Root verifies that its directory, and every
+//     directory the path passes through, still lead to the directories that
+//     were opened. If one does not, the operation fails with [syscall.ESTALE].
+//     A name that changes between that check and the operation is not detected,
+//     except by the methods that open files: those never follow a symbolic link
+//     that took the place of a directory (see root_qnx.go).
 //   - WASI preview 1 (GOOS=wasip1) does not support [Root.Chmod].
 type Root struct {
 	root *root

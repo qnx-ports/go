@@ -56,6 +56,10 @@ func newRoot(fd int, name string) (*Root, error) {
 		fd:   fd,
 		name: name,
 	}}
+	if err := r.root.sys.init(fd); err != nil {
+		syscall.Close(fd)
+		return nil, &PathError{Op: "open", Path: name, Err: err}
+	}
 	runtime.SetFinalizer(r.root, (*root).Close)
 	return r, nil
 }
@@ -64,7 +68,7 @@ func newRoot(fd int, name string) (*Root, error) {
 func openRootInRoot(r *Root, name string) (*Root, error) {
 	fd, err := doInRoot(r, name, 0, nil, func(parent int, name string, endsInSlash bool) (fd int, err error) {
 		ignoringEINTR(func() error {
-			fd, err = unix.Openat(parent, name, syscall.O_NOFOLLOW|syscall.O_CLOEXEC|openRootAtFlags, 0)
+			fd, err = unix.Openat(parent, name, syscall.O_NOFOLLOW|syscall.O_CLOEXEC|rootOpenFlags|openRootAtFlags, 0)
 			if isNoFollowErr(err) {
 				err = checkSymlink(parent, name, err)
 			}
@@ -82,7 +86,7 @@ func openRootInRoot(r *Root, name string) (*Root, error) {
 func rootOpenFileNolog(root *Root, name string, flag int, perm FileMode) (*File, error) {
 	fd, err := doInRoot(root, name, 0, nil, func(parent int, name string, endsInSlash bool) (fd int, err error) {
 		ignoringEINTR(func() error {
-			openFlag := syscall.O_NOFOLLOW | syscall.O_CLOEXEC | flag
+			openFlag := syscall.O_NOFOLLOW | syscall.O_CLOEXEC | rootOpenFlags | flag
 			fd, err = unix.Openat(parent, name, openFlag, uint32(perm))
 			if err != nil {
 				// Never follow symlinks when O_CREATE|O_EXCL, no matter
@@ -115,7 +119,7 @@ func rootOpenDir(parent int, name string) (int, error) {
 		err error
 	)
 	ignoringEINTR(func() error {
-		fd, err = unix.Openat(parent, name, syscall.O_NOFOLLOW|syscall.O_CLOEXEC|syscall.O_DIRECTORY, 0)
+		fd, err = unix.Openat(parent, name, syscall.O_NOFOLLOW|syscall.O_CLOEXEC|syscall.O_DIRECTORY|rootOpenFlags, 0)
 		if isNoFollowErr(err) || err == syscall.ENOTDIR {
 			err = checkSymlink(parent, name, err)
 		} else if err == syscall.ENOTSUP || err == syscall.EOPNOTSUPP {
@@ -277,6 +281,12 @@ func lstatatWithName(parent int, origName, name string) (FileInfo, error) {
 func checkSymlink(parent int, name string, origError error) error {
 	link, err := readlinkat(parent, name)
 	if err != nil {
+		if rootOpenFlags != 0 && origError == syscall.ELOOP {
+			// The open met a symbolic link, but name is not one. So a
+			// directory on the way to parent became a link after the walk
+			// opened it (O_NOSYMLINK, see root_qnx.go).
+			return syscall.ESTALE
+		}
 		return origError
 	}
 	return errSymlink(link)

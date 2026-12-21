@@ -27,6 +27,8 @@ type root struct {
 	fd     sysfdType
 	refs   int  // number of active operations
 	closed bool // set when closed
+
+	sys rootSys // set by newRoot; guards against moved directories on qnx
 }
 
 func (r *root) Close() error {
@@ -34,6 +36,7 @@ func (r *root) Close() error {
 	defer r.mu.Unlock()
 	if !r.closed && r.refs == 0 {
 		syscall.Close(r.fd)
+		r.sys.close()
 	}
 	r.closed = true
 	runtime.SetFinalizer(r, nil) // no need for a finalizer any more
@@ -59,6 +62,7 @@ func (r *root) decref() {
 	r.refs--
 	if r.closed && r.refs == 0 {
 		syscall.Close(r.fd)
+		r.sys.close()
 	}
 }
 
@@ -255,6 +259,13 @@ func rootRename(r *Root, oldname, newname string) error {
 					return struct{}{}, syscall.ENOTDIR
 				}
 			}
+			if runtime.GOOS == "qnx" && (oldname == "." || newname == ".") {
+				// QNX removes "." from a name before looking anything up,
+				// so renameat(fd, ".", ...) would rename the directory
+				// itself. POSIX says the call fails when the last component
+				// of either name is "." or "..".
+				return struct{}{}, syscall.EINVAL
+			}
 			// Same checks as applied by rename (in file_unix.go):
 			fi, err := lstatat(newparent, newname)
 			if err == nil && fi.IsDir() {
@@ -347,12 +358,14 @@ func doInRoot[T any](r *Root, name string, flags uint, openDirFunc func(parent s
 	if err != nil {
 		return ret, err
 	}
+	openDirFuncWasCustom := openDirFunc != nil
 	if openDirFunc == nil {
 		openDirFunc = rootOpenDir
 	}
 
 	rootfd := r.root.fd
 	dirfd := rootfd
+	var dirID rootDirID // identity of dirfd when it is not rootfd
 	defer func() {
 		if dirfd != rootfd {
 			syscall.Close(dirfd)
@@ -409,6 +422,9 @@ Loop:
 		if i == len(parts)-1 {
 			err = nil
 			if endsInSlash && flags&doInRootNoHandleTerminalSlash == 0 {
+				if err = r.root.checkDir(dirfd, dirID); err != nil {
+					return ret, err
+				}
 				var fi FileInfo
 				fi, err = lstatat(dirfd, parts[i])
 				switch {
@@ -440,6 +456,9 @@ Loop:
 			// which should be followed.
 			// suffixSep contains any trailing separator characters.
 			if err == nil {
+				err = r.root.checkDir(dirfd, dirID)
+			}
+			if err == nil {
 				ret, err = f(dirfd, parts[i], endsInSlash)
 				if err == nil {
 					return
@@ -447,12 +466,25 @@ Loop:
 			}
 		} else {
 			var fd sysfdType
-			fd, err = openDirFunc(dirfd, parts[i])
+			err = nil
+			if openDirFuncWasCustom {
+				// A custom openDirFunc may create the directory, so
+				// check that it would create it in the right place.
+				err = r.root.checkDir(dirfd, dirID)
+			}
 			if err == nil {
+				fd, err = openDirFunc(dirfd, parts[i])
+			}
+			if err == nil {
+				var id rootDirID
+				if id, err = r.root.enterDir(dirfd, dirID, parts[i]); err != nil {
+					syscall.Close(fd)
+					return ret, err
+				}
 				if dirfd != rootfd {
 					syscall.Close(dirfd)
 				}
-				dirfd = fd
+				dirfd, dirID = fd, id
 			}
 		}
 

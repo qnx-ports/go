@@ -1584,11 +1584,11 @@ func testRootConsistencyMove(t *testing.T, rename bool) {
 	for _, name := range []string{"from", "to"} {
 		t.Run(name, func(t *testing.T) {
 			for _, test := range rootConsistencyTestCases {
-				if runtime.GOOS == "windows" || runtime.GOOS == "qnx" {
-					// On Windows and QNX, Rename("/path/to/.", x) succeeds
-					// (the path is cleaned to "/path/to"), but Root.Rename(".", x)
-					// issues renameat(dirfd, ".") which QNX/Windows reject.
-					// Don't run this consistency test on those platforms.
+				if runtime.GOOS == "windows" {
+					// On Windows, Rename("/path/to/.", x) succeeds,
+					// because Windows cleans the path to just "/path/to".
+					// Root.Rename(".", x) fails as expected.
+					// Don't run this consistency test on Windows.
 					if test.open == "." || test.open == "./" {
 						continue
 					}
@@ -1839,17 +1839,6 @@ func TestRootConcurrentClose(t *testing.T) {
 // While opening this file, we rename base/a/a to base/b.
 // A naive lookup operation will resolve the path to base/f.
 func TestRootRaceRenameDir(t *testing.T) {
-	if runtime.GOOS == "qnx" {
-		// This test opens a path that descends into a tree and returns via
-		// ".." while a directory near the root is renamed concurrently, to
-		// probe os.Root for a TOCTOU escape. QNX cannot support the underlying
-		// operation: an open directory descriptor is re-resolved against its
-		// original (stale) path rather than the open inode, and fstatat
-		// against a directory fd can block in libc. The racy open therefore
-		// does not behave as the test requires (its worker goroutines deadlock
-		// waiting on the unbuffered channel), so it cannot run meaningfully.
-		t.Skip("qnx cannot resolve a path through a concurrently renamed directory")
-	}
 	dir := t.TempDir()
 	r, err := os.OpenRoot(dir)
 	if err != nil {

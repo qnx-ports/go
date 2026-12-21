@@ -105,6 +105,19 @@ func removeAllFrom(parentFd sysfdType, base string) error {
 			break
 		}
 
+		// On qnx the descriptor opened above follows the name base in
+		// parentFd on each use. Take the identity of that entry now; the
+		// names below are removed only while the descriptor still leads to
+		// it (see root_qnx.go).
+		id, err := entryDirID(parentFd, base)
+		if err != nil {
+			file.Close()
+			if IsNotExist(err) {
+				return nil
+			}
+			return &PathError{Op: "fstatat", Path: base, Err: err}
+		}
+
 		for {
 			numErr := 0
 
@@ -119,6 +132,13 @@ func removeAllFrom(parentFd sysfdType, base string) error {
 			}
 
 			respSize = len(names)
+			if err := id.check(sysfdType(file.Fd())); err != nil {
+				file.Close()
+				if IsNotExist(err) {
+					return nil
+				}
+				return &PathError{Op: "unlinkat", Path: base, Err: err}
+			}
 			for _, name := range names {
 				err := removeAllFrom(sysfdType(file.Fd()), name)
 				if err != nil {
