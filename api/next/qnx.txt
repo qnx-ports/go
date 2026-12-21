@@ -4758,6 +4758,7 @@ pkg syscall (qnx-amd64), func Sysctl(string) (string, error) #99999
 pkg syscall (qnx-amd64), func SysctlUint32(string) (uint32, error) #99999
 pkg syscall (qnx-amd64), func TimevalToNsec(Timeval) int64 #99999
 pkg syscall (qnx-amd64), func Truncate(string, int64) error #99999
+pkg syscall (qnx-amd64), func Uname(*Utsname) error #99999
 pkg syscall (qnx-amd64), func UnixRights(...int) []uint8 #99999
 pkg syscall (qnx-amd64), func Unlinkat(int, string, int) error #99999
 pkg syscall (qnx-amd64), func Wait4(int, *WaitStatus, int, *Rusage) (int, error) #99999
@@ -5021,6 +5022,12 @@ pkg syscall (qnx-amd64), type Timespec struct, Sec int64 #99999
 pkg syscall (qnx-amd64), type Timeval struct, Pad_cgo_0 [4]uint8 #99999
 pkg syscall (qnx-amd64), type Timeval struct, Sec int64 #99999
 pkg syscall (qnx-amd64), type Timeval struct, Usec int32 #99999
+pkg syscall (qnx-amd64), type Utsname struct #99999
+pkg syscall (qnx-amd64), type Utsname struct, Machine [257]int8 #99999
+pkg syscall (qnx-amd64), type Utsname struct, Nodename [257]int8 #99999
+pkg syscall (qnx-amd64), type Utsname struct, Release [257]int8 #99999
+pkg syscall (qnx-amd64), type Utsname struct, Sysname [257]int8 #99999
+pkg syscall (qnx-amd64), type Utsname struct, Version [257]int8 #99999
 pkg syscall (qnx-amd64), type WaitStatus uint32 #99999
 pkg syscall (qnx-amd64), var Stderr int #99999
 pkg syscall (qnx-amd64), var Stdin int #99999
@@ -7140,6 +7147,7 @@ pkg syscall (qnx-arm64), func Sysctl(string) (string, error) #99999
 pkg syscall (qnx-arm64), func SysctlUint32(string) (uint32, error) #99999
 pkg syscall (qnx-arm64), func TimevalToNsec(Timeval) int64 #99999
 pkg syscall (qnx-arm64), func Truncate(string, int64) error #99999
+pkg syscall (qnx-arm64), func Uname(*Utsname) error #99999
 pkg syscall (qnx-arm64), func UnixRights(...int) []uint8 #99999
 pkg syscall (qnx-arm64), func Unlinkat(int, string, int) error #99999
 pkg syscall (qnx-arm64), func Wait4(int, *WaitStatus, int, *Rusage) (int, error) #99999
@@ -7401,6 +7409,12 @@ pkg syscall (qnx-arm64), type Timespec struct, Nsec int64 #99999
 pkg syscall (qnx-arm64), type Timespec struct, Sec int64 #99999
 pkg syscall (qnx-arm64), type Timeval struct, Sec int64 #99999
 pkg syscall (qnx-arm64), type Timeval struct, Usec int32 #99999
+pkg syscall (qnx-arm64), type Utsname struct #99999
+pkg syscall (qnx-arm64), type Utsname struct, Machine [257]int8 #99999
+pkg syscall (qnx-arm64), type Utsname struct, Nodename [257]int8 #99999
+pkg syscall (qnx-arm64), type Utsname struct, Release [257]int8 #99999
+pkg syscall (qnx-arm64), type Utsname struct, Sysname [257]int8 #99999
+pkg syscall (qnx-arm64), type Utsname struct, Version [257]int8 #99999
 pkg syscall (qnx-arm64), type WaitStatus uint32 #99999
 pkg syscall (qnx-arm64), var Stderr int #99999
 pkg syscall (qnx-arm64), var Stdin int #99999

@@ -170,6 +170,7 @@ func libc_ptrace_trampoline()
 //sys	Setpriority(which int, who int, prio int) (err error)
 //sysnb	Tcgetpgrp(fd int) (pgid int, err error)
 //sys	Tcsetpgrp(fd int, pgid int) (err error)
+//sys	Uname(name *Utsname) (err error)
 
 //Socket functions
 //sys	accept4(fd int, rsa *RawSockaddrAny, addrlen *_Socklen, flags int) (nfd int, err error)

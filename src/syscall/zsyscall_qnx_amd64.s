@@ -157,6 +157,8 @@ TEXT ·libc_tcgetpgrp_trampoline(SB),NOSPLIT,$0-0
 	JMP	libc_tcgetpgrp(SB)
 TEXT ·libc_tcsetpgrp_trampoline(SB),NOSPLIT,$0-0
 	JMP	libc_tcsetpgrp(SB)
+TEXT ·libc_uname_trampoline(SB),NOSPLIT,$0-0
+	JMP	libc_uname(SB)
 TEXT ·libc_accept4_trampoline(SB),NOSPLIT,$0-0
 	JMP	libc_accept4(SB)
 TEXT ·libc_listen_trampoline(SB),NOSPLIT,$0-0
