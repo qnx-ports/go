@@ -2,10 +2,11 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-// The QNX netpoller. Modeled on netpoll_solaris.go: a poll(2)-based
-// implementation with a self-pipe for wakeups (kevent(2) is not usable
-// from Go here because the QNX 8 kernel call cannot be reached without
-// a C stack, see the Kevent note in syscall/syscall_qnx.go).
+// The QNX netpoller. Modeled on netpoll_aix.go/netpoll_solaris.go: a
+// poll(2)-based implementation with a self-pipe for wakeups. QNX has no
+// kqueue(2) and libc exports no kevent symbol, so the epoll-style
+// readiness APIs are not available (see the kevent stub in
+// syscall/syscall_qnx.go).
 
 package runtime
 
