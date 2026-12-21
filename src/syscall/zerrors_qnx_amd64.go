@@ -598,7 +598,7 @@ const (
 	RLIMIT_FSIZE                 = 0x1
 	RLIMIT_NOFILE                = 0x5
 	RLIMIT_STACK                 = 0x3
-	RLIM_INFINITY                = -0x3
+	RLIM_INFINITY                = 1<<64 - 3
 	RUSAGE_CHILDREN              = -0x1
 	RUSAGE_SELF                  = 0x0
 	SCM_BINTIME                  = 0x4
