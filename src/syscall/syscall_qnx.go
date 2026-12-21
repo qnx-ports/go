@@ -31,6 +31,15 @@ import (
 
 const PTRACE_TRACEME = 0
 
+// The socket calls imported by this package (accept4, getsockopt, sendmsg,
+// and friends) live in libsocket.so.4, not in libc. Internal linking picks
+// that up from the library attached to each import directive; external
+// linking (forced for example by -buildmode=pie) leaves those symbols
+// undefined for the host linker, and the C driver does not link libsocket
+// by default on QNX. Add the flag the host linker needs.
+//
+//go:cgo_ldflag "-lsocket"
+
 func direntReclen(buf []byte) (uint64, bool) {
 	return readInt(buf, unsafe.Offsetof(Dirent{}.Reclen), unsafe.Sizeof(Dirent{}.Reclen))
 }
