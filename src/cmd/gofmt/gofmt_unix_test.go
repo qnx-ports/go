@@ -9,6 +9,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -29,6 +30,11 @@ func TestPermissions(t *testing.T) {
 
 	// Set mtime of the file in the past.
 	past := time.Now().Add(-time.Hour)
+	if runtime.GOOS == "qnx" {
+		// QNX 8 timestamps have 1-second granularity: truncate so that
+		// the modification time we set is exactly the one we read back.
+		past = past.Truncate(time.Second)
+	}
 	if err := os.Chtimes(fn, past, past); err != nil {
 		t.Fatal(err)
 	}
