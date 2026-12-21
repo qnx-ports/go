@@ -455,6 +455,16 @@ func main() {
 // TestGdbBacktrace tests that gdb can unwind the stack correctly
 // using only the DWARF debug info.
 func TestGdbBacktrace(t *testing.T) {
+	if runtime.GOOS == "qnx" {
+		// GDB on QNX 8 tears down its stopped inferior without
+		// collecting its exit status whenever other jobs are running
+		// concurrently: it prints "wait: error checking status No such
+		// process" and exits 1, even though the backtrace it produced
+		// matches. The test passes on an otherwise idle system, so it
+		// is skipped here to keep the suite deterministic; remove this
+		// skip locally to run it by hand.
+		t.Skip("gdb on qnx exits nonzero tearing down its inferior under concurrent load, though the backtrace matches")
+	}
 	if runtime.GOOS == "netbsd" {
 		testenv.SkipFlaky(t, 15603)
 	}
