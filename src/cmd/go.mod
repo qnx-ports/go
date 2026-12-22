@@ -20,4 +20,4 @@ require (
 	rsc.io/markdown v0.0.0-20240306144322-0bf8f97ee8ef // indirect
 )
 
-replace golang.org/x/sys => github.com/qnx-ports/sys v0.45.0-qnx.1
+replace golang.org/x/sys => github.com/qnx-ports/sys v0.45.0-qnx.2
