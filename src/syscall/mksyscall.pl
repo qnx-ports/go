@@ -37,6 +37,17 @@ my $newtags = ""; # new style build tags
 my $stdimports = 'import "unsafe"';
 my $extraimports = "";
 
+# QNX libc has no SA_RESTART, so generated qnx wrappers retry EINTR by
+# default (see the emit site). These libc calls must pass EINTR through:
+# the timed waits and wait4 (documented behavior), connect (in-progress),
+# closedir/dup2 (retry corrupts state), pathconf/fpathconf (-1 means
+# failure), rename/renameat/link (non-idempotent), execve/fork (child).
+my %qnxNoRestart = map { $_ => 1 } qw(
+	closedir connect dup2 fpathconf pathconf
+	poll ppoll pselect select nanosleep
+	rename renameat link wait4 execve fork
+);
+
 if($ARGV[0] eq "-b32") {
 	$_32bit = "big-endian";
 	shift;
@@ -344,26 +355,45 @@ while(<>) {
 			$body .= "\t$name = $type($reg)\n";
 		}
 	}
+	my $inner = "";
 	if ($ret[0] eq "_" && $ret[1] eq "_" && $ret[2] eq "_") {
-		$text .= "\t$call\n";
+		$inner = "\t$call\n";
 	} else {
 		if ($errvar eq "" && $ENV{'GOOS'} eq "linux") {
 			# raw syscall without error on Linux, see golang.org/issue/22924
-			$text .= "\t$ret[0], $ret[1] := $call\n";
+			$inner = "\t$ret[0], $ret[1] := $call\n";
 		} else {
-			$text .= "\t$ret[0], $ret[1], $ret[2] := $call\n";
+			$inner = "\t$ret[0], $ret[1], $ret[2] := $call\n";
 		}
 	}
-	$text .= $body;
+	$inner .= $body;
 
 	if ($plan9 && $ret[2] eq "e1") {
+		$text .= $inner;
 		$text .= "\tif int32(r0) == -1 {\n";
 		$text .= "\t\terr = e1\n";
 		$text .= "\t}\n";
+	} elsif ($do_errno && $qnx && $ret[2] eq "e1" && !$qnxNoRestart{substr($funcname, 5)}) {
+		# Retry in place so blocking calls behave as elsewhere; the
+		# exceptions are listed in %qnxNoRestart above.
+		my $indented = $inner;
+		$indented =~ s/\n/\n\t/g;
+		$text .= "\tfor {\n";
+		$text .= "\t$indented";
+		$text .= "\t\tif e1 != EINTR {\n";
+		$text .= "\t\t\tif e1 != 0 {\n";
+		$text .= "\t\t\t\terr = errnoErr(e1)\n";
+		$text .= "\t\t\t}\n";
+		$text .= "\t\t\tbreak\n";
+		$text .= "\t\t}\n";
+		$text .= "\t}\n";
 	} elsif ($do_errno) {
+		$text .= $inner;
 		$text .= "\tif e1 != 0 {\n";
 		$text .= "\t\terr = errnoErr(e1)\n";
 		$text .= "\t}\n";
+	} else {
+		$text .= $inner;
 	}
 	$text .= "\treturn\n";
 	$text .= "}\n\n";

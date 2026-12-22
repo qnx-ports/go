@@ -276,7 +276,9 @@ func Fstatat(dirfd int, path string, stat *Stat_t, flags int) (err error) {
 // //sys directives below them are lowercase accordingly) keep zsyscall
 // regeneration clean and make the restarts transparent to every caller.
 // Fd-based calls (read, write, pread, pwrite, poll) are deliberately not
-// wrapped here: poll.FD owns their restarts. utimensat needs the same
+// wrapped here: poll.FD owns their restarts. mksyscall.pl now emits the
+// same restart in every generated wrapper except its %qnxNoRestart list,
+// so the loops below are redundant safeguards. utimensat needs the same
 // restart policy even though its exported wrappers (Utimes, UtimesNano,
 // UtimesNanoAt) live in the shared syscall_bsd.go: those call the
 // lowercase utimensat directly, so the lowercase name is a hand-written
