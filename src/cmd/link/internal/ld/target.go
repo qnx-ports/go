@@ -156,6 +156,19 @@ func (t *Target) IsPlan9() bool {
 	return t.HeadType == objabi.Hplan9
 }
 
+func (t *Target) IsQNX() bool {
+	t.mustSetHeadType()
+	return t.HeadType == objabi.Hqnx
+}
+
+// qnxFlatLoads reports whether to use the plain two-PT_LOAD layout
+// for internal PIEs: ldqnx derives the load bias from the first
+// writable segment and mishandles the read-only-only segments the
+// internal linker normally emits for rodata and relro.
+func (t *Target) qnxFlatLoads() bool {
+	return t.IsQNX() && t.BuildMode == BuildModePIE && t.LinkMode == LinkInternal
+}
+
 func (t *Target) IsAIX() bool {
 	t.mustSetHeadType()
 	return t.HeadType == objabi.Haix

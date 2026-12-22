@@ -253,6 +253,7 @@ func InternalLinkPIESupported(goos, goarch string) bool {
 	case "android/arm64",
 		"darwin/amd64", "darwin/arm64",
 		"linux/amd64", "linux/arm64", "linux/loong64", "linux/ppc64", "linux/ppc64le", "linux/s390x",
+		"qnx/amd64", "qnx/arm64",
 		"windows/386", "windows/amd64", "windows/arm64":
 		return true
 	}

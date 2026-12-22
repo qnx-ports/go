@@ -116,7 +116,12 @@ func archinit(ctxt *ld.Link) {
 			*ld.FlagRound = 4096
 		}
 		if *ld.FlagTextAddr == -1 {
-			*ld.FlagTextAddr = ld.Rnd(1<<22, *ld.FlagRound) + int64(ld.HEADR)
+			if ctxt.HeadType == objabi.Hqnx && ctxt.BuildMode == ld.BuildModePIE {
+				// ldqnx expects vaddr-0 PIEs like the C toolchain's.
+				*ld.FlagTextAddr = int64(ld.HEADR)
+			} else {
+				*ld.FlagTextAddr = ld.Rnd(1<<22, *ld.FlagRound) + int64(ld.HEADR)
+			}
 		}
 
 	case objabi.Hwindows: /* PE executable */

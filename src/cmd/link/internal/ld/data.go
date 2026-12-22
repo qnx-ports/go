@@ -2117,7 +2117,7 @@ func (state *dodataState) allocateDataSections(ctxt *Link) {
 	 * segtext.
 	 */
 	var segro *sym.Segment
-	if ctxt.IsELF && ctxt.LinkMode == LinkInternal {
+	if ctxt.IsELF && ctxt.LinkMode == LinkInternal && !ctxt.qnxFlatLoads() {
 		segro = &Segrodata
 	} else if ctxt.HeadType == objabi.Hwindows {
 		segro = &Segrodata
@@ -3013,6 +3013,31 @@ func (ctxt *Link) address() []*sym.Segment {
 	}
 
 	Segtext.Length = va - uint64(*FlagTextAddr)
+
+	if ctxt.qnxFlatLoads() && len(Segrelrodata.Sections) > 0 {
+		// Fold relro into the front of the data segment; an empty
+		// relro segment emits no PT_GNU_RELRO (see qnxFlatLoads).
+		// The sections come from different datsize epochs, so rebase
+		// them into one increasing sequence first; the Vaddrs are
+		// recomputed by the loop over Segdata.Sections below.
+		off := uint64(0)
+		for _, s := range Segrelrodata.Sections {
+			off = uint64(Rnd(int64(off), int64(s.Align)))
+			s.Vaddr = off
+			off += s.Length
+		}
+		for _, s := range Segdata.Sections {
+			if s.Name == ".tbss" {
+				continue // lives in its own address space
+			}
+			off = uint64(Rnd(int64(off), int64(s.Align)))
+			s.Vaddr = off
+			off += s.Length
+		}
+		Segrelrodata.Sections = append(Segrelrodata.Sections, Segdata.Sections...)
+		Segdata.Sections = Segrelrodata.Sections
+		Segrelrodata.Sections = nil
+	}
 
 	if len(Segrodata.Sections) > 0 {
 		// align to page boundary so as not to mix
